@@ -9,16 +9,12 @@ It is a controlled first study of representation decodability. It does not, by i
 ## Files
 
 - [Hypothesis and protocol](hypothesis.md)
-
-## Planned outputs
-
-- Dataset and generation metadata
-- Activation extraction script
-- Probe training and evaluation script
-- Baseline comparisons
-- Layer-wise results
-- Reproducibility notes
+- [Results](results.md)
+- `code/`: dataset generation, activation extraction, probe, analysis
+- `experiment_001_v3.ipynb`: self-contained Colab notebook running the whole pipeline
+- `data/`: generated dataset and run metadata
+- `results.csv`, `key_results.csv`, `preds.csv.gz`, `splits.json`, `layers.png`: outputs
 
 ## Current status
 
-Protocol drafted. Implementation and results are pending.
+Completed (v3, 11 Dec 2026). H1 supported for this dataset, model (GPT-2 small) and linear probe; no causal claim. See [results](results.md) for limitations and deviations from the protocol.
