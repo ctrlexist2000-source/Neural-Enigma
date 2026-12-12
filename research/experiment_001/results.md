@@ -48,6 +48,12 @@ Balanced accuracy. "Δ vs surface_prefix" is probe minus `surface_prefix` with a
 | ood_both | 9 | 0.959 [0.927, 0.987] | 0.911–0.988 | 0.503 | 0.460 | 0.524 | [+0.399, +0.508] | 79 |
 | ood_both | 12 | 0.969 [0.942, 0.992] | 0.948–1.000 | 0.503 | 0.460 | 0.478 | [+0.414, +0.520] | 79 |
 
+### Clarification: what the `ood_det` result evaluates
+
+The `ood_det` split contains **only number-ambiguous nouns**, not a mixture of all noun types. This follows directly from `probe.py`: rows are assigned to `ood_det` only inside the `ambiguous` branch, when the determiner is held out and the template/noun combination otherwise belongs to the training cell. The `all` and `ambiguous` rows in `results.csv` therefore have identical example counts and metrics for `ood_det`; `all` is not a broader evaluation set in this split.
+
+The headline layer-12 result (balanced accuracy 0.979, 95% bootstrap CI 0.956–0.997) should consequently be read as a result for **ambiguous noun forms only**. The dataset contains eight such noun types (*sheep, fish, deer, aircraft, series, species, moose, salmon*). However, each individual seed holds out three of those noun types for the lexical/template OOD splits; `ood_det` evaluates the remaining five training noun types with held-out determiners. Across the five seeds, the held-out noun identities vary. This is not evidence for performance on eight simultaneously unseen noun types.
+
 ### Number-ambiguous nouns, position `subject` (number only via the determiner)
 
 | split | layer | probe bal. acc. [95% CI] | seeds min–max | surface_prefix | surface_last_word | shuffled | Δ vs surface_prefix [95% CI] | n (mean) |
