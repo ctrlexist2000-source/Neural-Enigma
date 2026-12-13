@@ -69,9 +69,9 @@ Run two model conditions with the same GPT-2 small architecture and tokenizer:
 
 Use the same examples, token positions, extraction procedure, probe family, and evaluation pipeline for both conditions. Use five independent random initializations for the randomly initialized model, with exact seeds `0`, `1`, `2`, `3`, and `4`. Freeze these seeds and the initialization procedure before final test evaluation. Report results for each initialization as well as in aggregate.
 
-Extract activations once for the complete noun × template × determiner factorial dataset for each model instance. For the current 34-candidate inventory this is 34 × 30 × 12 = 12,240 prefixes per model instance; after lexical exclusions the final count will be the retained noun count × 30 × 12. Reuse these saved activations across the 8,100 determiner assignments.
+Extract activations once for the complete noun × template × determiner factorial dataset for each model instance. With the proposed 31-noun inventory and 30 templates, this is 31 × 30 × 12 = **11,160 prefixes per model instance**. Reuse these saved activations across the 8,100 determiner assignments.
 
-Measure the runtime of one complete determiner assignment, including validation-based layer and hyperparameter selection, before launching the full enumeration. Record the hardware, software versions, and elapsed time. Do not reduce the number of assignments after inspecting performance results.
+Measure runtime for one complete training-determiner set end-to-end: fit all candidate probes for that set, then run validation-based selection and test evaluation for all 36 validation/test completions. Record fitting time, selection/evaluation time, hardware, software versions, memory, and elapsed time. Use this to estimate the full 225-training-set run. Do not reduce the number of assignments after inspecting performance results.
 
 Extract the hidden state at the final subject token. Evaluate candidate layers using the validation set only. Apply the same layer-selection rule to both model conditions. The final test set must not be used to select a layer.
 
