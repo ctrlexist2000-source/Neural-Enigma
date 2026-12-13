@@ -25,14 +25,25 @@ MIN_PER_SPLIT = 10
 
 # Same written form in singular and plural. Some entries also have alternate
 # plural forms; the generated examples use the invariant form shown here.
+# Candidate forms below are deliberately absent from Experiment 001.
+# The final lexical list must still receive a human linguistic review.
 AMBIGUOUS_NOUNS = [
-    "sheep", "deer", "fish", "moose", "salmon", "trout", "cod", "tuna",
-    "squid", "shrimp", "bison", "elk", "reindeer", "caribou", "offspring",
-    "aircraft", "spacecraft", "hovercraft", "watercraft", "series",
-    "species", "means", "headquarters", "crossroads", "barracks", "corps",
-    "chassis", "innings", "grouse", "quail", "antelope", "buffalo", "swine",
-    "gallows",
+    "trout", "cod", "tuna", "squid", "shrimp", "bison", "elk", "reindeer",
+    "caribou", "offspring", "spacecraft", "hovercraft", "watercraft",
+    "means", "headquarters", "crossroads", "barracks", "corps", "chassis",
+    "innings", "grouse", "quail", "antelope", "buffalo", "swine", "gallows",
+    "pike", "perch", "mackerel", "flounder", "shad", "smelt", "carp", "haddock",
 ]
+
+EXPERIMENT_001_NOUNS = {
+    "dog", "dogs", "key", "keys", "window", "windows", "signal", "signals",
+    "machine", "machines", "river", "rivers", "camera", "cameras", "letter",
+    "letters", "shadow", "shadows", "screen", "screens", "lamp", "lamps",
+    "door", "doors", "train", "trains", "stranger", "strangers", "server",
+    "servers", "mirror", "mirrors", "child", "children", "man", "men",
+    "mouse", "mice", "woman", "women", "sheep", "fish", "deer", "aircraft",
+    "series", "species", "moose", "salmon", "wall", "walls", "gate", "gates",
+}
 
 # All are singular determiners and plural determiners respectively. The
 # inventory is partitioned into three disjoint pairs per class on every seed.
@@ -73,6 +84,12 @@ def make_inventory(seed: int) -> dict[str, dict[str, list[str]]]:
     rng = random.Random(20_260_212 + seed)
     if len(set(AMBIGUOUS_NOUNS)) != len(AMBIGUOUS_NOUNS):
         raise ValueError("Duplicate noun forms in AMBIGUOUS_NOUNS")
+    overlap_with_exp001 = set(AMBIGUOUS_NOUNS) & EXPERIMENT_001_NOUNS
+    if overlap_with_exp001:
+        raise ValueError(
+            "Experiment 002 noun inventory reuses Experiment 001 forms: "
+            + ", ".join(sorted(overlap_with_exp001))
+        )
     if len(AMBIGUOUS_NOUNS) < MIN_NOUN_TYPES:
         raise ValueError(
             f"Need at least {MIN_NOUN_TYPES} distinct ambiguous noun forms; "
