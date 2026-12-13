@@ -231,7 +231,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inventory", type=Path, default=Path("research/experiment_002/lexical_audit.csv"))
     parser.add_argument("--templates-source", type=Path, default=Path("research/experiment_002/code/gen_dataset.py"))
-    parser.add_argument("--out-dir", type=Path, default=Path("research/experiment_002/audit_pack_private"))
+    parser.add_argument("--out-dir", type=Path, default=Path.home() / ".neural-enigma" / "experiment_002" / "audit_pack_private")
     parser.add_argument("--expected-inventory-sha256")
     args = parser.parse_args()
     manifest = build_audit_pack(
