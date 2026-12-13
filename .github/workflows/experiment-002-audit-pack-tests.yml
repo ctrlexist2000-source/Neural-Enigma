@@ -17,6 +17,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Run audit-pack tests
+      - name: Run audit-pack unit tests
         working-directory: research/experiment_002/code
         run: python -m unittest discover -s tests -v
+      - name: Build and validate the real audit pack in runner temp storage
+        run: >-
+          python research/experiment_002/code/build_audit_pack.py
+          --out-dir "$RUNNER_TEMP/experiment-002-audit-pack"
