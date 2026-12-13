@@ -1,68 +1,92 @@
 # Experiment 002
 
+**Status:** Protocol draft
+
 ## Purpose
 
-Test whether grammatical-number information for an ambiguous noun is more decodable from pretrained GPT-2 activations than from an architecture-matched GPT-2 with random weights.
+Test whether grammatical-number information for an ambiguous noun is more decodable from pretrained GPT-2 activations than from architecture-matched GPT-2 models with random weights.
 
 The experiment tests decodability only. It does not test causal use of the information.
 
-## Dataset design
+## Primary dataset
 
-The primary dataset is generated independently of Experiment 001.
+The dataset is independent of Experiment 001 and contains the complete factorial grid:
 
-- **Nouns:** 34 candidate invariant-form noun types, with a pre-set minimum of 30. They are checked against the Experiment 001 noun inventory and divided across train, validation, and test (12/11/11 at the current inventory size).
-- **Templates:** 30 distinct sentence-prefix templates, divided 10/10/10 across the three splits.
-- **Determiners:** six singular and six plural forms. Each split receives two singular and two plural forms. Assignment is re-randomized by seed.
-- **Split rule:** noun forms, template IDs, and determiner forms are pairwise disjoint across train, validation, and test.
-- **Input position:** the prefix ends at the final token of the subject noun. No verb or post-subject material is included.
-- **Labels:** singular = 0; plural = 1. Each split is balanced.
+- **Nouns:** 31 proposed number-ambiguous written forms: \`trout\`, \`cod\`, \`tuna\`, \`squid\`, \`shrimp\`, \`bison\`, \`elk\`, \`reindeer\`, \`caribou\`, \`offspring\`, \`spacecraft\`, \`hovercraft\`, \`watercraft\`, \`headquarters\`, \`crossroads\`, \`barracks\`, \`corps\`, \`chassis\`, \`grouse\`, \`quail\`, \`antelope\`, \`buffalo\`, \`swine\`, \`pike\`, \`perch\`, \`mackerel\`, \`flounder\`, \`shad\`, \`smelt\`, \`carp\`, and \`haddock\`.
+- **Excluded candidates:** \`innings\` (ordinary singular is \`inning\`), \`means\` (the string \`that means\` is readily parsed as a verb phrase), and \`gallows\` (plural count use such as \`two gallows\` is atypical). \`corps\` is retained because \`this corps\` and \`these corps\` are acceptable written forms.
+- **Lexical review:** the remaining 31 forms still require a final item-by-item naturalness audit in singular and plural determiner contexts. Record the audit before generating the final dataset; do not silently treat a candidate list as a validated linguistic inventory.
+- **Templates:** 30 distinct sentence-prefix templates, split 10/10/10 across train, validation, and test.
+- **Noun split:** 11/10/10 across train, validation, and test, with registered seed 0.
+- **Determiners:** six singular (\`this\`, \`that\`, \`one\`, \`each\`, \`every\`, \`another\`) and six plural (\`these\`, \`those\`, \`two\`, \`many\`, \`several\`, \`both\`).
+- **Input position:** each prefix ends at the final token of the subject noun. No verb or post-subject material is included.
 
-Determiners currently used:
+The full grid contains **31 × 30 × 12 = 11,160 prefixes**. Each row records \`noun_split\` and \`template_split\` separately. There is intentionally no single split column. For a given determiner assignment, a row is eligible for a split only when its noun, template, and determiner are all assigned to that same split.
 
-- Singular: `this`, `that`, `one`, `each`, `every`, `another`.
-- Plural: `these`, `those`, `two`, `many`, `several`, `both`.
+The noun and template allocations use independent deterministic random-number streams derived from split seed 0. The exact assignments are saved in \`split_manifest.json\`.
 
-The articles `a/an` are omitted from this version to avoid introducing an article-allomorph/initial-sound cue into a small held-out determiner inventory.
+Every template is checked against the full determiner inventory using alphabetic word tokens, so punctuation-adjacent collisions are also rejected. The previous \`After several hours\` template is replaced by \`After a long wait\`.
 
-The noun inventory is a candidate list. Some nouns permit alternative plural forms, and usage can vary by register or dialect. Review the lexical items in natural contexts before treating all 34 as confirmed experimental items. The generator stops if the inventory falls below 30.
+## Determiner assignment enumeration and cached probe fitting
+
+For each grammatical-number class, choose two of its six determiner forms for training. There are 15 choices per class, hence **15 × 15 = 225 unique training-determiner sets**.
+
+For each training set, the four remaining forms in each class can be divided between validation and test in six ways per class. This gives **6 × 6 = 36 validation/test completions** per training set and **225 × 36 = 8,100 complete assignments**.
+
+The analysis pipeline should enumerate the assignments without creating 8,100 dataset files. It should:
+
+1. Fit each candidate probe once per unique training-determiner set, model instance, candidate layer, and regularisation value.
+2. Reuse those fitted candidates for the 36 validation/test completions associated with that training set.
+3. Select the layer and hyperparameters separately for each complete assignment using only that assignment's validation data.
+4. Evaluate the selected candidate on that assignment's test data once and save its predictions.
+5. Never refit on train + validation.
+
+The same assignments and selection procedure are used for pretrained GPT-2 and all random-weight initializations.
+
+## Model conditions
+
+- Pretrained GPT-2 small (124M).
+- Five independently randomly initialized GPT-2 small models, with registered initialization seeds **0, 1, 2, 3, and 4**.
+
+Record the exact initialization procedure and software versions. Report each random initialization separately and the aggregate random-weight condition.
+
+## Primary analysis
+
+The primary endpoint is mean balanced accuracy across the 8,100 assignment-level test results. The model comparison is the mean paired pretrained-minus-random difference, pairing the same determiner assignment across conditions.
+
+The pre-registered H1 requires both:
+- the lower bound of the 95% confidence interval for pretrained mean balanced accuracy to exceed 50%; and
+- the mean paired difference to be at least 5 percentage points, with its 95% confidence interval entirely above zero.
+
+The 8,100 assignments are enumerated conditions, not independent observations.
+
+## Bootstrap
+
+Use a two-way crossed-cluster (pigeonhole) bootstrap over test noun identity and template identity, with 10,000 replicates and seed 0. Resample the **saved test predictions and labels**. Do not retrain probes, refit preprocessing, reselect hyperparameters, or regenerate activations during bootstrap.
+
+For the aggregate random-weight comparison, additionally resample the five random-initialization seeds with replacement, using the same resampled initialization indices across assignments. The resulting intervals are conditional on the fixed split, fitted probes, model instances, and 12 determiner forms.
 
 ## Generate the dataset
 
-From the repository root:
+After the lexical audit is complete, run from the repository root:
 
-```bash
-python research/experiment_002/code/gen_dataset.py --seed 0 --out-dir research/experiment_002/data
-```
+\`\`\`bash
+python research/experiment_002/code/gen_dataset.py \\
+  --out-dir research/experiment_002/data
+\`\`\`
 
 The script writes:
 
-- `data/dataset.jsonl`
-- `data/split_manifest.json`
+- \`dataset.jsonl\`: 11,160 rows, each with \`noun_split\` and \`template_split\`;
+- \`split_manifest.json\`: inventories, exclusions, deterministic split assignments, and generated checks.
 
-At the current inventory sizes, one seed produces 1,360 prefixes: 480 train, 440 validation, and 440 test.
+The generator does not enumerate determiner assignments and does not create split-specific dataset copies.
 
-## Automatic checks
+## Not yet implemented
 
-The generator validates before writing:
+- The analysis script that enumerates the 8,100 assignments and caches the 225 training-set fits.
+- Activation extraction for pretrained and random-weight models.
+- Saved prediction format and crossed-cluster bootstrap implementation.
+- Separate control-task dataset and its fixed context split/random-label seed.
+- Tokenizer subject-span alignment checks and end-to-end timing run.
 
-- no repeated noun types within or across splits;
-- no shared template IDs across splits;
-- no shared singular determiner forms across splits;
-- no shared plural determiner forms across splits;
-- singular and plural determiner inventories do not overlap;
-- no reuse of noun forms from Experiment 001;
-- at least 10 noun types and 10 templates in each split;
-- exactly two singular and two plural determiners per split;
-- no duplicate generated prefixes;
-- balanced singular/plural labels in each split.
-
-The split allocation logic was additionally checked over 100 seeds. The full dataset has not yet been generated; run the command above after the lexical inventory has been reviewed.
-
-## Next implementation steps
-
-1. Review and freeze the 34 candidate noun forms.
-2. Generate and preserve the dataset and split manifest for each pre-registered seed.
-3. Run GPT-2 tokenizer alignment checks on the subject spans.
-4. Extract activations from pretrained and random-weight models using the same inputs.
-5. Select layers and probe hyperparameters using validation only.
-6. Evaluate the held-out test set once under the frozen analysis plan.
+Do not generate the final dataset or run the primary evaluation until the remaining noun inventory has passed the lexical audit and the control-task split/seed have been specified.
