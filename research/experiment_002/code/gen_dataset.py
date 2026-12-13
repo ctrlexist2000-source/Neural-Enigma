@@ -30,7 +30,7 @@ AMBIGUOUS_NOUNS = [
     "trout", "cod", "tuna", "squid", "shrimp", "bison", "elk", "reindeer",
     "caribou", "offspring", "spacecraft", "hovercraft", "watercraft",
     "headquarters", "crossroads", "barracks", "corps", "chassis", "grouse",
-    "quail", "antelope", "buffalo", "swine", "pike", "perch", "mackerel",
+    "quail", "antelope", "buffalo", "halibut", "pike", "perch", "mackerel",
     "flounder", "shad", "smelt", "carp", "haddock",
 ]
 
@@ -38,6 +38,7 @@ EXCLUDED_NOUNS = {
     "innings": "Usage is dialect-sensitive: baseball uses singular 'inning', while British cricket uses 'innings' for both singular and plural.",
     "means": "The sequence 'that means' is readily parsed as a verb phrase, creating a lexical-category ambiguity.",
     "gallows": "Although formally invariant, plural count use such as 'two gallows' is atypical for this controlled dataset.",
+    "swine": "In the animal sense, singular 'this swine' is pragmatically marked and can be read as an insult; replaced by 'halibut', whose invariant plural 'two halibut' is natural.",
 }
 
 EXPERIMENT_001_NOUNS = {
@@ -166,6 +167,7 @@ def make_split_manifest() -> dict:
             "For a determiner assignment, a row is eligible for a split only when noun_split, template_split, and determiner split all match.",
             "Determiner assignments are enumerated by the analysis pipeline, not generated as separate datasets.",
             "The 31 noun forms are split 11/10/10; the 30 templates are split 10/10/10.",
+            "The candidate inventory replaces swine with halibut; the lexical audit remains pending and the dataset is not frozen.",
         ],
     }
 
