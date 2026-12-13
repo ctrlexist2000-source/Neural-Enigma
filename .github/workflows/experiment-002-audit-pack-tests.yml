@@ -1,0 +1,22 @@
+name: Experiment 002 audit-pack tests
+
+on:
+  push:
+    branches:
+      - "experiment-002/**"
+  pull_request:
+    paths:
+      - "research/experiment_002/code/build_audit_pack.py"
+      - "research/experiment_002/code/tests/**"
+
+jobs:
+  audit-pack-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run audit-pack tests
+        working-directory: research/experiment_002/code
+        run: python -m unittest discover -s tests -v
