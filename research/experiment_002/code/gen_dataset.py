@@ -34,6 +34,28 @@ AMBIGUOUS_NOUNS = [
     "flounder", "shad", "smelt", "carp", "haddock",
 ]
 
+# Pre-registered semantic strata for the current candidate inventory.
+# Any replacement must come from the same stratum and update this mapping.
+NOUN_STRATA = {
+    "aquatic_animals": {
+        "trout", "cod", "tuna", "squid", "shrimp", "halibut", "pike",
+        "perch", "mackerel", "flounder", "shad", "smelt", "carp", "haddock",
+    },
+    "terrestrial_animals_and_organisms": {
+        "bison", "elk", "reindeer", "caribou", "offspring", "grouse",
+        "quail", "antelope", "buffalo",
+    },
+    "other_count_nouns": {
+        "spacecraft", "hovercraft", "watercraft", "headquarters",
+        "crossroads", "barracks", "corps", "chassis",
+    },
+}
+STRATUM_SPLIT_QUOTAS = {
+    "aquatic_animals": (5, 5, 4),
+    "terrestrial_animals_and_organisms": (3, 3, 3),
+    "other_count_nouns": (3, 2, 3),
+}
+
 EXCLUDED_NOUNS = {
     "innings": "Usage is dialect-sensitive: baseball uses singular 'inning', while British cricket uses 'innings' for both singular and plural.",
     "means": "The sequence 'that means' is readily parsed as a verb phrase, creating a lexical-category ambiguity.",
@@ -112,6 +134,27 @@ def allocate_three_way(items: Iterable[str], seed: int) -> dict[str, list[str]]:
         cursor += count
     return result
 
+def allocate_stratified(
+    items: Iterable[str], quotas: tuple[int, int, int], seed: int
+) -> dict[str, list[str]]:
+    """Shuffle within one semantic stratum and apply its fixed split quotas."""
+    values = list(items)
+    if len(values) != sum(quotas):
+        raise ValueError(
+            f"Stratum has {len(values)} nouns but registered quotas require {sum(quotas)}."
+        )
+    import random
+
+    rng = random.Random(seed)
+    rng.shuffle(values)
+    result: dict[str, list[str]] = {}
+    cursor = 0
+    for name, count in zip(SPLIT_NAMES, quotas):
+        result[name] = sorted(values[cursor:cursor + count])
+        cursor += count
+    return result
+
+
 
 def validate_static_inventory() -> None:
     if len(AMBIGUOUS_NOUNS) != 31 or len(set(AMBIGUOUS_NOUNS)) != 31:
@@ -121,6 +164,14 @@ def validate_static_inventory() -> None:
         raise ValueError("Noun overlap with Experiment 001: " + ", ".join(sorted(overlap)))
     if set(AMBIGUOUS_NOUNS) & set(EXCLUDED_NOUNS):
         raise ValueError("An excluded noun remains in the active noun inventory.")
+    stratum_members = set().union(*NOUN_STRATA.values())
+    if stratum_members != set(AMBIGUOUS_NOUNS):
+        raise ValueError("NOUN_STRATA must partition the active noun inventory exactly.")
+    if sum(len(values) for values in NOUN_STRATA.values()) != len(stratum_members):
+        raise ValueError("NOUN_STRATA contains duplicate noun membership.")
+    for stratum, nouns in NOUN_STRATA.items():
+        if len(nouns) != sum(STRATUM_SPLIT_QUOTAS[stratum]):
+            raise ValueError(f"Stratum size and split quotas disagree for {stratum}.")
     if len(TEMPLATES) != 30 or len(set(TEMPLATES)) != 30:
         raise ValueError("Expected exactly 30 unique templates.")
     if len(SINGULAR_DETERMINERS) != 6 or len(PLURAL_DETERMINERS) != 6:
@@ -141,15 +192,40 @@ def validate_static_inventory() -> None:
 
 
 def make_split_manifest() -> dict:
-    # Separate deterministic streams: changing one inventory does not consume
-    # random numbers from the other allocation.
-    noun_groups = allocate_three_way(AMBIGUOUS_NOUNS, SPLIT_SEED + 1009)
+    # Each semantic stratum has an independent deterministic RNG stream.
+    # Replacements must remain within stratum so the registered quotas hold.
+    stratum_seed_offsets = {
+        "aquatic_animals": 1009,
+        "terrestrial_animals_and_organisms": 2017,
+        "other_count_nouns": 3011,
+    }
+    noun_groups = {name: [] for name in SPLIT_NAMES}
+    stratum_allocations = {}
+    for stratum, nouns in NOUN_STRATA.items():
+        allocation = allocate_stratified(
+            nouns,
+            STRATUM_SPLIT_QUOTAS[stratum],
+            SPLIT_SEED + stratum_seed_offsets[stratum],
+        )
+        stratum_allocations[stratum] = allocation
+        for split in SPLIT_NAMES:
+            noun_groups[split].extend(allocation[split])
+            noun_groups[split].sort()
+
     template_ids = [f"T{i:02d}" for i in range(len(TEMPLATES))]
     template_groups = allocate_three_way(template_ids, SPLIT_SEED + 2027)
 
     return {
         "split_seed": SPLIT_SEED,
-        "noun_rng_seed": SPLIT_SEED + 1009,
+        "noun_rng_seed_offsets": {
+            key: SPLIT_SEED + value for key, value in stratum_seed_offsets.items()
+        },
+        "noun_strata": {key: sorted(value) for key, value in NOUN_STRATA.items()},
+        "noun_stratum_split_quotas": {
+            key: dict(zip(SPLIT_NAMES, value))
+            for key, value in STRATUM_SPLIT_QUOTAS.items()
+        },
+        "noun_stratum_split_assignments": stratum_allocations,
         "template_rng_seed": SPLIT_SEED + 2027,
         "noun_split": noun_groups,
         "template_split": template_groups,
@@ -166,8 +242,9 @@ def make_split_manifest() -> dict:
             "Each row has separate noun_split and template_split fields; no single split is assigned at generation time.",
             "For a determiner assignment, a row is eligible for a split only when noun_split, template_split, and determiner split all match.",
             "Determiner assignments are enumerated by the analysis pipeline, not generated as separate datasets.",
-            "The 31 noun forms are split 11/10/10; the 30 templates are split 10/10/10.",
-            "The candidate inventory replaces swine with halibut; the lexical audit remains pending and the dataset is not frozen.",
+            "The 31 noun forms are split 11/10/10 using pre-registered semantic-stratum quotas: aquatic 5/5/4, terrestrial/organism 3/3/3, other count nouns 3/2/3.",
+            "The 30 templates are split 10/10/10.",
+            "The candidate inventory replaces swine with halibut; the dual-rater lexical audit remains pending and the dataset is not frozen.",
         ],
     }
 
@@ -190,6 +267,13 @@ def validate_manifest(manifest: dict) -> dict[str, bool]:
             for i, a in enumerate(SPLIT_NAMES) for b in SPLIT_NAMES[i + 1:]
         ),
         "noun_split_sizes_11_10_10": [len(noun_groups[s]) for s in SPLIT_NAMES] == [11, 10, 10],
+        "noun_stratum_split_quotas": all(
+            [len(manifest["noun_stratum_split_assignments"][stratum][split])
+             for split in SPLIT_NAMES] == list(STRATUM_SPLIT_QUOTAS[stratum])
+            for stratum in NOUN_STRATA
+        ),
+        "noun_strata_partition_inventory": set().union(*manifest["noun_strata"].values())
+            == set(AMBIGUOUS_NOUNS),
         "template_split_sizes_10_10_10": [len(template_groups[s]) for s in SPLIT_NAMES] == [10, 10, 10],
     }
     if not all(checks.values()):
