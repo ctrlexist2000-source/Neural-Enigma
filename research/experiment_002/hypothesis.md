@@ -41,7 +41,7 @@ Construct a new dataset that is independent of Experiment 001.
 - Verify token-span alignment with the GPT-2 tokenizer before extracting activations.
 - The model input must end at the final subject token. Do not include the verb or any following material.
 
-The primary analysis is restricted to the ambiguous-noun condition. Regularly inflected nouns must not be pooled into the primary endpoint because their surface morphology can reveal grammatical number without contextual processing.
+The primary analysis is restricted to the ambiguous-noun condition. Regularly inflected nouns must not be pooled into the primary endpoint because their surface morphology can reveal grammatical number without contextual processing.\n\nEvery template must be checked against the complete determiner inventory before generation. Tokenize template text into alphabetic words using the equivalent of `re.findall(r\"[a-z]+\", template.casefold())`; reject a template if any token matches any singular or plural determiner. This word-level check must catch punctuation-adjacent forms such as `each,`. Replace the current `After several hours` template with `After a long wait`.
 
 ### 2. Noun and template split; determiner enumeration
 
@@ -112,7 +112,7 @@ For each replicate:
 4. For each of the 8,100 determiner assignments, recompute weighted balanced accuracy from the saved test predictions for pretrained GPT-2 and for each random-weight initialization.
 5. Recompute the mean across all 8,100 assignments. For the model comparison, first calculate the paired pretrained-minus-random difference within each assignment, then recompute its mean across all assignments using the same bootstrap weights.
 
-Use the 2.5th and 97.5th percentiles of the 10,000 bootstrap replicates as the two-sided 95% confidence interval. Use the same bootstrap samples and weights for both model conditions to preserve pairing.
+Use bootstrap random seed `0`. Use the 2.5th and 97.5th percentiles of the 10,000 bootstrap replicates as the two-sided 95% confidence interval. Use the same bootstrap samples and weights for both model conditions to preserve pairing. For each assignment, define the aggregate random-weight score as the arithmetic mean of balanced accuracy across the pre-registered random initializations; calculate the paired difference against that assignment's pretrained score. The bootstrap must resample random-initialization seeds as an additional cluster when estimating uncertainty in the aggregate random-weight comparison, using the same resampled initialization indices across assignments.
 
 These confidence intervals quantify test-set uncertainty across noun and template identities, conditional on the fixed noun/template partition, the fitted probes, the specified model instances, and the 12-form determiner inventory. They do not quantify generalization to other determiner forms or variation across alternative noun/template partitions. The 8,100 determiner assignments are enumerated conditions, not 8,100 independent observations; they must not be treated as independent samples when calculating confidence intervals.
 
