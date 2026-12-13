@@ -53,13 +53,13 @@ PLURAL_DETERMINERS = ["these", "those", "two", "many", "several", "both"]
 # Each template places the noun phrase in subject position after a fronted
 # adjunct (or at sentence onset). The input is truncated at the noun.
 TEMPLATES = [
-    "{det} {noun}",
+    "Across the northern ridge, {det} {noun}",
     "Near the gate, {det} {noun}",
     "According to the report, {det} {noun}",
     "During the inspection, {det} {noun}",
     "Without warning, {det} {noun}",
     "At first glance, {det} {noun}",
-    "Somewhere nearby, {det} {noun}",
+    "Along the coast, {det} {noun}",
     "Behind the old building, {det} {noun}",
     "At the edge of the field, {det} {noun}",
     "Within the enclosure, {det} {noun}",
