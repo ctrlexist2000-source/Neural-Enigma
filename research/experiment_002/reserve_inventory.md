@@ -23,7 +23,7 @@ The reserve order is fixed within each stratum below. A candidate that fails eit
 ### Aquatic animals (6)
 1. `hake` — Fish name; candidate invariant written form.
 2. `bream` — Fish name; candidate invariant written form.
-3. `grouper` — Fish name; candidate invariant invariant written form.
+3. `grouper` — Fish name; candidate invariant written form.
 4. `snapper` — Fish name; candidate invariant written form.
 5. `mullet` — Fish name; candidate invariant written form.
 6. `bonito` — Fish name; candidate invariant written form.
