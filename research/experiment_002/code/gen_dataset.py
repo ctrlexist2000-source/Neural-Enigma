@@ -1,39 +1,46 @@
 #!/usr/bin/env python3
-"""Generate the fresh, three-way-disjoint dataset for Experiment 002.
+"""Generate the complete factorial dataset for Experiment 002.
 
-Each split has disjoint noun types, sentence templates, and determiner forms.
-The primary examples are number-ambiguous count nouns. Inputs end at the final
-subject-noun token; no verb or post-subject material is included.
+The generated grid contains every noun x template x determiner combination.
+Noun and template split membership are stored separately. A downstream
+analysis selects examples for a particular determiner assignment by requiring
+noun_split, template_split, and determiner_split to agree.
 
 Usage:
-    python gen_dataset.py --seed 0 --out-dir data
+    python research/experiment_002/code/gen_dataset.py \
+        --out-dir research/experiment_002/data
 
-The noun list is a candidate inventory. Before a full run, review the lexical
-inventory for dialect/register suitability and verify each item in context.
-The script deliberately fails if fewer than MIN_NOUN_TYPES are supplied.
+The registered noun/template split seed is fixed at 0.
 """
 from __future__ import annotations
 
 import argparse
 import json
-import random
-from collections import Counter, defaultdict
+import re
+from collections import Counter
 from pathlib import Path
+from typing import Iterable
 
-MIN_NOUN_TYPES = 30
-MIN_PER_SPLIT = 10
+SPLIT_SEED = 0
+SPLIT_NAMES = ("train", "validation", "test")
+MIN_NOUN_TYPES_PER_SPLIT = 10
+TEMPLATES_PER_SPLIT = 10
 
-# Same written form in singular and plural. Some entries also have alternate
-# plural forms; the generated examples use the invariant form shown here.
-# Candidate forms below are deliberately absent from Experiment 001.
-# The final lexical list must still receive a human linguistic review.
+# Reviewed 31-form candidate inventory for the primary ambiguous-noun task.
+# Each written form is used in singular and plural contexts.
 AMBIGUOUS_NOUNS = [
     "trout", "cod", "tuna", "squid", "shrimp", "bison", "elk", "reindeer",
     "caribou", "offspring", "spacecraft", "hovercraft", "watercraft",
-    "means", "headquarters", "crossroads", "barracks", "corps", "chassis",
-    "innings", "grouse", "quail", "antelope", "buffalo", "swine", "gallows",
-    "pike", "perch", "mackerel", "flounder", "shad", "smelt", "carp", "haddock",
+    "headquarters", "crossroads", "barracks", "corps", "chassis", "grouse",
+    "quail", "antelope", "buffalo", "swine", "pike", "perch", "mackerel",
+    "flounder", "shad", "smelt", "carp", "haddock",
 ]
+
+EXCLUDED_NOUNS = {
+    "innings": "The ordinary singular form is 'inning', so the written form is not invariant.",
+    "means": "The sequence 'that means' is readily parsed as a verb phrase, creating a lexical-category ambiguity.",
+    "gallows": "Although formally invariant, plural count use such as 'two gallows' is atypical for this controlled dataset.",
+}
 
 EXPERIMENT_001_NOUNS = {
     "dog", "dogs", "key", "keys", "window", "windows", "signal", "signals",
@@ -45,13 +52,13 @@ EXPERIMENT_001_NOUNS = {
     "series", "species", "moose", "salmon", "wall", "walls", "gate", "gates",
 }
 
-# All are singular determiners and plural determiners respectively. The
-# inventory is partitioned into three disjoint pairs per class on every seed.
 SINGULAR_DETERMINERS = ["this", "that", "one", "each", "every", "another"]
 PLURAL_DETERMINERS = ["these", "those", "two", "many", "several", "both"]
+DETERMINER_LABELS = {
+    **{word: 0 for word in SINGULAR_DETERMINERS},
+    **{word: 1 for word in PLURAL_DETERMINERS},
+}
 
-# Each template places the noun phrase in subject position after a fronted
-# adjunct (or at sentence onset). The input is truncated at the noun.
 TEMPLATES = [
     "Across the northern ridge, {det} {noun}",
     "Near the gate, {det} {noun}",
@@ -78,7 +85,7 @@ TEMPLATES = [
     "Inside the research facility, {det} {noun}",
     "At the bottom of the slope, {det} {noun}",
     "Beyond the tree line, {det} {noun}",
-    "After several hours, {det} {noun}",
+    "After a long wait, {det} {noun}",
     "At the boundary of the reserve, {det} {noun}",
     "On the opposite side of the road, {det} {noun}",
     "From the observation tower, {det} {noun}",
@@ -86,187 +93,219 @@ TEMPLATES = [
 ]
 
 
-def partition(items: list[str], n_groups: int, rng: random.Random) -> list[list[str]]:
-    shuffled = list(items)
-    rng.shuffle(shuffled)
-    if len(shuffled) % n_groups:
-        raise ValueError(f"{len(shuffled)} items cannot be split evenly into {n_groups} groups")
-    width = len(shuffled) // n_groups
-    return [shuffled[i * width:(i + 1) * width] for i in range(n_groups)]
+def split_counts(n_items: int) -> tuple[int, int, int]:
+    """Balanced deterministic sizes, assigning any remainder from the front."""
+    base, remainder = divmod(n_items, 3)
+    return tuple(base + (i < remainder) for i in range(3))
 
 
-def make_inventory(seed: int) -> dict[str, dict[str, list[str]]]:
-    rng = random.Random(20_260_212 + seed)
-    if len(set(AMBIGUOUS_NOUNS)) != len(AMBIGUOUS_NOUNS):
-        raise ValueError("Duplicate noun forms in AMBIGUOUS_NOUNS")
-    overlap_with_exp001 = set(AMBIGUOUS_NOUNS) & EXPERIMENT_001_NOUNS
-    if overlap_with_exp001:
-        raise ValueError(
-            "Experiment 002 noun inventory reuses Experiment 001 forms: "
-            + ", ".join(sorted(overlap_with_exp001))
-        )
-    if len(AMBIGUOUS_NOUNS) < MIN_NOUN_TYPES:
-        raise ValueError(
-            f"Need at least {MIN_NOUN_TYPES} distinct ambiguous noun forms; "
-            f"inventory has {len(AMBIGUOUS_NOUNS)}"
-        )
-    if len(TEMPLATES) < 3 * MIN_PER_SPLIT:
-        raise ValueError("Need at least 3 * MIN_PER_SPLIT distinct templates")
+def allocate_three_way(items: Iterable[str], seed: int) -> dict[str, list[str]]:
+    values = list(items)
+    import random
+
+    rng = random.Random(seed)
+    rng.shuffle(values)
+    counts = split_counts(len(values))
+    result: dict[str, list[str]] = {}
+    cursor = 0
+    for name, count in zip(SPLIT_NAMES, counts):
+        result[name] = sorted(values[cursor:cursor + count])
+        cursor += count
+    return result
+
+
+def validate_static_inventory() -> None:
+    if len(AMBIGUOUS_NOUNS) != 31 or len(set(AMBIGUOUS_NOUNS)) != 31:
+        raise ValueError("Expected exactly 31 unique reviewed noun forms.")
+    overlap = set(AMBIGUOUS_NOUNS) & EXPERIMENT_001_NOUNS
+    if overlap:
+        raise ValueError("Noun overlap with Experiment 001: " + ", ".join(sorted(overlap)))
+    if set(AMBIGUOUS_NOUNS) & set(EXCLUDED_NOUNS):
+        raise ValueError("An excluded noun remains in the active noun inventory.")
+    if len(TEMPLATES) != 30 or len(set(TEMPLATES)) != 30:
+        raise ValueError("Expected exactly 30 unique templates.")
     if len(SINGULAR_DETERMINERS) != 6 or len(PLURAL_DETERMINERS) != 6:
-        raise ValueError("Expected exactly six determiners per grammatical-number class")
+        raise ValueError("Expected six determiners per grammatical-number class.")
     if set(SINGULAR_DETERMINERS) & set(PLURAL_DETERMINERS):
-        raise ValueError("A determiner cannot belong to both number classes")
+        raise ValueError("Singular and plural determiner inventories overlap.")
 
-    nouns = list(AMBIGUOUS_NOUNS)
-    templates = [f"T{i:02d}:{t}" for i, t in enumerate(TEMPLATES)]
-    rng.shuffle(nouns)
-    rng.shuffle(templates)
+    all_determiners = set(SINGULAR_DETERMINERS + PLURAL_DETERMINERS)
+    for template in TEMPLATES:
+        if "{det}" not in template or "{noun}" not in template:
+            raise ValueError(f"Template must contain {{det}} and {{noun}}: {template}")
+        words = set(re.findall(r"[a-z]+", template.casefold()))
+        collision = words & all_determiners
+        if collision:
+            raise ValueError(
+                f"Template contains determiner inventory word(s) {sorted(collision)}: {template}"
+            )
 
-    # Allocate all noun and template types across three mutually exclusive sets.
-    noun_groups = [nouns[i::3] for i in range(3)]
-    template_groups = [templates[i::3] for i in range(3)]
 
-    # Rotate determiner membership between seeds while keeping each split
-    # disjoint and each class balanced (two forms per split).
-    sg_groups = partition(SINGULAR_DETERMINERS, 3, rng)
-    pl_groups = partition(PLURAL_DETERMINERS, 3, rng)
+def make_split_manifest() -> dict:
+    # Separate deterministic streams: changing one inventory does not consume
+    # random numbers from the other allocation.
+    noun_groups = allocate_three_way(AMBIGUOUS_NOUNS, SPLIT_SEED + 1009)
+    template_ids = [f"T{i:02d}" for i in range(len(TEMPLATES))]
+    template_groups = allocate_three_way(template_ids, SPLIT_SEED + 2027)
 
-    names = ["train", "validation", "test"]
     return {
-        name: {
-            "nouns": sorted(noun_groups[i]),
-            "templates": sorted(template_groups[i]),
-            "singular_determiners": sorted(sg_groups[i]),
-            "plural_determiners": sorted(pl_groups[i]),
-        }
-        for i, name in enumerate(names)
-    }
-
-
-def validate_inventory(groups: dict[str, dict[str, list[str]]]) -> None:
-    names = ["train", "validation", "test"]
-    fields = ["nouns", "templates", "singular_determiners", "plural_determiners"]
-    for field in fields:
-        sets = {name: set(groups[name][field]) for name in names}
-        for name in names:
-            if len(sets[name]) != len(groups[name][field]):
-                raise AssertionError(f"Duplicate {field} in {name}")
-        for i, left in enumerate(names):
-            for right in names[i + 1:]:
-                overlap = sets[left] & sets[right]
-                if overlap:
-                    raise AssertionError(f"{field} overlap between {left} and {right}: {sorted(overlap)}")
-
-    for name in names:
-        if len(groups[name]["nouns"]) < MIN_PER_SPLIT:
-            raise AssertionError(f"{name} has fewer than {MIN_PER_SPLIT} noun types")
-        if len(groups[name]["templates"]) < 10:
-            raise AssertionError(f"{name} has fewer than ten templates")
-        if len(groups[name]["singular_determiners"]) != 2:
-            raise AssertionError(f"{name} must have two singular determiners")
-        if len(groups[name]["plural_determiners"]) != 2:
-            raise AssertionError(f"{name} must have two plural determiners")
-
-
-def generate(seed: int) -> tuple[list[dict], dict]:
-    groups = make_inventory(seed)
-    validate_inventory(groups)
-    rows: list[dict] = []
-    row_id = 0
-
-    for split_name, inventory in groups.items():
-        template_lookup = {
-            item.split(":", 1)[0]: item.split(":", 1)[1]
-            for item in inventory["templates"]
-        }
-        for noun in inventory["nouns"]:
-            for template_id, template in template_lookup.items():
-                for label, determiners in (
-                    (0, inventory["singular_determiners"]),
-                    (1, inventory["plural_determiners"]),
-                ):
-                    for det in determiners:
-                        prefix = template.format(det=det, noun=noun)
-                        if not prefix.endswith(noun):
-                            raise AssertionError(f"Subject span does not end in noun: {prefix}")
-                        rows.append({
-                            "id": row_id,
-                            "split": split_name,
-                            "prefix": prefix,
-                            "subject_text": f"{det} {noun}",
-                            "subject_end_char": len(prefix),
-                            "noun": noun,
-                            "noun_type": "ambiguous",
-                            "determiner": det,
-                            "label": label,
-                            "template_id": template_id,
-                            "template": template,
-                            "position": "subject_last_token",
-                            "input_ends_at_subject": True,
-                        })
-                        row_id += 1
-
-    # Verify no exact prefix duplicates and balanced labels within every split.
-    prefixes = [r["prefix"] for r in rows]
-    if len(prefixes) != len(set(prefixes)):
-        raise AssertionError("Duplicate generated prefixes")
-    for split_name in ("train", "validation", "test"):
-        counts = Counter(r["label"] for r in rows if r["split"] == split_name)
-        if counts[0] != counts[1]:
-            raise AssertionError(f"Unbalanced labels in {split_name}: {dict(counts)}")
-
-    manifest = {
-        "seed": seed,
-        "minimum_noun_types": MIN_NOUN_TYPES,
-        "total_noun_types": len(AMBIGUOUS_NOUNS),
-        "groups": groups,
-        "checks": {
-            "noun_sets_disjoint": True,
-            "template_sets_disjoint": True,
-            "determiner_sets_disjoint_within_each_class": True,
-            "singular_plural_determiners_disjoint": True,
-            "labels_balanced_per_split": True,
-            "duplicate_prefixes": False,
-            "input_truncated_at_subject_noun": True,
+        "split_seed": SPLIT_SEED,
+        "noun_rng_seed": SPLIT_SEED + 1009,
+        "template_rng_seed": SPLIT_SEED + 2027,
+        "noun_split": noun_groups,
+        "template_split": template_groups,
+        "noun_split_counts": {k: len(v) for k, v in noun_groups.items()},
+        "template_split_counts": {k: len(v) for k, v in template_groups.items()},
+        "noun_inventory": AMBIGUOUS_NOUNS,
+        "excluded_nouns": EXCLUDED_NOUNS,
+        "determiners": {
+            "singular": SINGULAR_DETERMINERS,
+            "plural": PLURAL_DETERMINERS,
         },
         "notes": [
-            "All three splits are disjoint in noun forms, templates, and determiner forms.",
-            "Determiner assignments are re-randomized by seed.",
-            "The noun inventory is a candidate list and requires linguistic review before a full run.",
-            "No verb or post-subject context is included in model input.",
+            "The dataset is the complete noun x template x determiner factorial grid.",
+            "Each row has separate noun_split and template_split fields; no single split is assigned at generation time.",
+            "For a determiner assignment, a row is eligible for a split only when noun_split, template_split, and determiner split all match.",
+            "Determiner assignments are enumerated by the analysis pipeline, not generated as separate datasets.",
+            "The 31 noun forms are split 11/10/10; the 30 templates are split 10/10/10.",
         ],
     }
+
+
+def validate_manifest(manifest: dict) -> dict[str, bool]:
+    noun_groups = manifest["noun_split"]
+    template_groups = manifest["template_split"]
+
+    noun_flat = [item for group in noun_groups.values() for item in group]
+    template_flat = [item for group in template_groups.values() for item in group]
+    checks = {
+        "noun_inventory_unique": len(noun_flat) == len(set(noun_flat)) == 31,
+        "template_inventory_unique": len(template_flat) == len(set(template_flat)) == 30,
+        "noun_splits_disjoint": all(
+            not (set(noun_groups[a]) & set(noun_groups[b]))
+            for i, a in enumerate(SPLIT_NAMES) for b in SPLIT_NAMES[i + 1:]
+        ),
+        "template_splits_disjoint": all(
+            not (set(template_groups[a]) & set(template_groups[b]))
+            for i, a in enumerate(SPLIT_NAMES) for b in SPLIT_NAMES[i + 1:]
+        ),
+        "noun_split_sizes_11_10_10": [len(noun_groups[s]) for s in SPLIT_NAMES] == [11, 10, 10],
+        "template_split_sizes_10_10_10": [len(template_groups[s]) for s in SPLIT_NAMES] == [10, 10, 10],
+    }
+    if not all(checks.values()):
+        raise AssertionError(f"Split manifest validation failed: {checks}")
+    return checks
+
+
+def generate() -> tuple[list[dict], dict]:
+    validate_static_inventory()
+    manifest = make_split_manifest()
+    manifest["checks"] = validate_manifest(manifest)
+
+    noun_to_split = {
+        noun: split for split, nouns in manifest["noun_split"].items() for noun in nouns
+    }
+    template_to_split = {
+        template_id: split
+        for split, template_ids in manifest["template_split"].items()
+        for template_id in template_ids
+    }
+
+    rows: list[dict] = []
+    row_id = 0
+    for noun in AMBIGUOUS_NOUNS:
+        for template_index, template in enumerate(TEMPLATES):
+            template_id = f"T{template_index:02d}"
+            for determiner in SINGULAR_DETERMINERS + PLURAL_DETERMINERS:
+                label = DETERMINER_LABELS[determiner]
+                prefix = template.format(det=determiner, noun=noun)
+                subject_text = f"{determiner} {noun}"
+                if not prefix.endswith(noun):
+                    raise AssertionError(f"Subject does not end in noun: {prefix}")
+                subject_start = prefix.rfind(subject_text)
+                if subject_start < 0:
+                    raise AssertionError(f"Could not locate subject span in prefix: {prefix}")
+
+                rows.append({
+                    "id": row_id,
+                    "prefix": prefix,
+                    "subject_text": subject_text,
+                    "subject_start_char": subject_start,
+                    "subject_end_char": len(prefix),
+                    "noun": noun,
+                    "noun_type": "ambiguous",
+                    "noun_split": noun_to_split[noun],
+                    "determiner": determiner,
+                    "label": label,
+                    "template_id": template_id,
+                    "template": template,
+                    "template_split": template_to_split[template_id],
+                    "position": "subject_last_token",
+                    "input_ends_at_subject": True,
+                })
+                row_id += 1
+
+    expected_rows = len(AMBIGUOUS_NOUNS) * len(TEMPLATES) * (
+        len(SINGULAR_DETERMINERS) + len(PLURAL_DETERMINERS)
+    )
+    if len(rows) != expected_rows:
+        raise AssertionError(f"Expected {expected_rows} rows, generated {len(rows)}")
+
+    prefixes = [row["prefix"] for row in rows]
+    if len(prefixes) != len(set(prefixes)):
+        raise AssertionError("Duplicate generated prefixes.")
+
+    per_pair = Counter((row["noun"], row["template_id"]) for row in rows)
+    if len(per_pair) != len(AMBIGUOUS_NOUNS) * len(TEMPLATES):
+        raise AssertionError("Missing noun/template pair(s).")
+    if any(count != 12 for count in per_pair.values()):
+        raise AssertionError("Every noun/template pair must have all 12 determiners.")
+
+    manifest["grid"] = {
+        "noun_count": len(AMBIGUOUS_NOUNS),
+        "template_count": len(TEMPLATES),
+        "determiner_count": 12,
+        "expected_rows": expected_rows,
+        "actual_rows": len(rows),
+    }
+    manifest["checks"].update({
+        "all_noun_template_pairs_present": True,
+        "all_12_determiners_per_pair": True,
+        "prefixes_unique": True,
+        "template_determiner_collision_check": True,
+        "all_inputs_end_at_subject_noun": all(r["input_ends_at_subject"] for r in rows),
+    })
     return rows, manifest
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--out-dir", default="data")
+    parser.add_argument("--out-dir", default="research/experiment_002/data")
     args = parser.parse_args()
 
-    rows, manifest = generate(args.seed)
+    rows, manifest = generate()
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     dataset_path = out_dir / "dataset.jsonl"
-    with dataset_path.open("w", encoding="utf-8") as f:
+    with dataset_path.open("w", encoding="utf-8") as handle:
         for row in rows:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     manifest_path = out_dir / "split_manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    manifest_path.write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
 
-    print(f"seed={args.seed} rows={len(rows)} nouns={len(AMBIGUOUS_NOUNS)}")
-    for split_name in ("train", "validation", "test"):
-        subset = [r for r in rows if r["split"] == split_name]
-        labels = Counter(r["label"] for r in subset)
+    print(
+        f"rows={len(rows)} nouns={len(AMBIGUOUS_NOUNS)} "
+        f"templates={len(TEMPLATES)} determiners=12"
+    )
+    for split in SPLIT_NAMES:
         print(
-            f"{split_name}: rows={len(subset)} nouns={len(manifest['groups'][split_name]['nouns'])} "
-            f"templates={len(manifest['groups'][split_name]['templates'])} "
-            f"determiners={len(manifest['groups'][split_name]['singular_determiners'])} sg + "
-            f"{len(manifest['groups'][split_name]['plural_determiners'])} pl "
-            f"labels={dict(labels)}"
+            f"{split}: nouns={len(manifest['noun_split'][split])}, "
+            f"templates={len(manifest['template_split'][split])}"
         )
     print(f"wrote {dataset_path} and {manifest_path}")
 
