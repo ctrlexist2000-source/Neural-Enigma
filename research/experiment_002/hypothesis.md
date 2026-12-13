@@ -38,6 +38,8 @@ Construct a new dataset that is independent of Experiment 001.
 - Use 30 reviewed sentence templates, allocated as 10 per split.
 - Record each example's full prefix, subject span, final subject-token position, grammatical-number label, noun identity, determiner form, template identifier, `noun_split`, and `template_split`. The dataset is the complete noun × template × determiner grid; there is no single fixed `split` column because split eligibility is determined by the intersection of noun, template, and determiner assignments.
 - Balance singular and plural examples.
+- The ordered reserve candidate list is fixed before the first lexical judgement and recorded in `research/experiment_002/reserve_inventory.md`. Reserve candidates undergo the same lexical and tokenisation checks as primary candidates; only `Accept` items may replace excluded nouns, following the recorded order.
+- Record all 12 determiner-context judgements for each primary and reserve candidate in `research/experiment_002/lexical_audit.csv`. Record rater information, the overall noun-level decision, and reasons for any `Conditional` or `Reject` outcome. The CSV is an audit record; pending entries are not evidence of acceptance.
 - Verify token-span alignment with the GPT-2 tokenizer before extracting activations.
 - The model input must end at the final subject token. Do not include the verb or any following material.
 
