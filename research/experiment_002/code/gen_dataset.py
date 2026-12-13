@@ -68,6 +68,21 @@ TEMPLATES = [
     "On the far side of the valley, {det} {noun}",
     "Under the old bridge, {det} {noun}",
     "At the centre of the room, {det} {noun}",
+    "Along the eastern path, {det} {noun}",
+    "Outside the old station, {det} {noun}",
+    "Far from the village, {det} {noun}",
+    "At the end of the corridor, {det} {noun}",
+    "Across the open plain, {det} {noun}",
+    "Beside the northern wall, {det} {noun}",
+    "Near the abandoned mill, {det} {noun}",
+    "Inside the research facility, {det} {noun}",
+    "At the bottom of the slope, {det} {noun}",
+    "Beyond the tree line, {det} {noun}",
+    "After several hours, {det} {noun}",
+    "At the boundary of the reserve, {det} {noun}",
+    "On the opposite side of the road, {det} {noun}",
+    "From the observation tower, {det} {noun}",
+    "At the entrance to the valley, {det} {noun}",
 ]
 
 
@@ -145,8 +160,8 @@ def validate_inventory(groups: dict[str, dict[str, list[str]]]) -> None:
     for name in names:
         if len(groups[name]["nouns"]) < MIN_PER_SPLIT:
             raise AssertionError(f"{name} has fewer than {MIN_PER_SPLIT} noun types")
-        if len(groups[name]["templates"]) < 5:
-            raise AssertionError(f"{name} has fewer than five templates")
+        if len(groups[name]["templates"]) < 10:
+            raise AssertionError(f"{name} has fewer than ten templates")
         if len(groups[name]["singular_determiners"]) != 2:
             raise AssertionError(f"{name} must have two singular determiners")
         if len(groups[name]["plural_determiners"]) != 2:
