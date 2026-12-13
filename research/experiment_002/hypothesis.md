@@ -33,10 +33,10 @@ Construct a new dataset that is independent of Experiment 001.
 - Use number-ambiguous noun forms: the same written noun form must occur in singular and plural contexts.
 - Use noun forms not present in Experiment 001.
 - Use sentence templates not present in Experiment 001.
-- The final noun inventory must contain between 30 and 33 reviewed forms. The candidate `innings` is excluded because its ordinary singular form is `inning`, so it does not meet the identical-written-form criterion. Review `means`, `corps`, and `gallows` for natural, unambiguous singular and plural uses before deciding whether to retain them. Any exclusions must be made before dataset generation and recorded with reasons.
-- Allocate noun forms as evenly as possible across train, validation, and test, with at least 10 noun types in each split. With 33 retained forms the allocation is 11/11/11; with 30 it is 10/10/10.
+- The frozen candidate inventory contains 31 forms: `trout`, `cod`, `tuna`, `squid`, `shrimp`, `bison`, `elk`, `reindeer`, `caribou`, `offspring`, `spacecraft`, `hovercraft`, `watercraft`, `headquarters`, `crossroads`, `barracks`, `corps`, `chassis`, `grouse`, `quail`, `antelope`, `buffalo`, `swine`, `pike`, `perch`, `mackerel`, `flounder`, `shad`, `smelt`, `carp`, and `haddock`. Exclude `innings` because its ordinary singular form is `inning`; exclude `means` because `that means` is readily parsed as a verb phrase; exclude `gallows` because the plural count use is atypical for this controlled dataset. Retain `corps`: `this corps` and `these corps` are acceptable written forms for a text-only model. Record these decisions in the lexical review manifest.
+- Allocate the 31 noun forms across train, validation, and test as 11/10/10, using fixed split seed `0`. Each split must contain at least 10 noun types.
 - Use 30 reviewed sentence templates, allocated as 10 per split.
-- Record each example's full prefix, subject span, final subject-token position, grammatical-number label, noun identity, determiner form, template identifier, and split.
+- Record each example's full prefix, subject span, final subject-token position, grammatical-number label, noun identity, determiner form, template identifier, `noun_split`, and `template_split`. The dataset is the complete noun × template × determiner grid; there is no single fixed `split` column because split eligibility is determined by the intersection of noun, template, and determiner assignments.
 - Balance singular and plural examples.
 - Verify token-span alignment with the GPT-2 tokenizer before extracting activations.
 - The model input must end at the final subject token. Do not include the verb or any following material.
@@ -45,7 +45,7 @@ The primary analysis is restricted to the ambiguous-noun condition. Regularly in
 
 ### 2. Noun and template split; determiner enumeration
 
-The noun and template split is fixed once, before model fitting and before final test evaluation. Use the pre-registered noun/template split seed `0`, with independent deterministic random-number streams for noun allocation and template allocation. Preserve the exact assignments in the split manifest. These assignments remain unchanged across all determiner allocations.
+The noun and template split is fixed once, before model fitting and before final test evaluation. Use split seed `0`, with independent deterministic random-number streams for noun allocation and template allocation. Allocate nouns 11/10/10 and templates 10/10/10 across train/validation/test. Preserve the exact assignments in the split manifest. These assignments remain unchanged across all determiner allocations. The generator writes the complete 31 × 30 × 12 grid (11,160 prefixes), with separate `noun_split` and `template_split` fields. For a given determiner assignment, an example belongs to a split only when its noun and template are both assigned to that split and its determiner is assigned to that split.
 
 The 12 determiner forms are divided into six singular forms and six plural forms. For each grammatical-number class, enumerate every possible partition of its six forms into three labelled groups of two forms (train, validation, and test). There are 90 such partitions per class, giving **90 × 90 = 8,100 complete determiner assignments**.
 
@@ -67,7 +67,7 @@ Run two model conditions with the same GPT-2 small architecture and tokenizer:
 1. pretrained GPT-2 small;
 2. GPT-2 small with randomly initialized weights and no pretrained checkpoint.
 
-Use the same examples, token positions, extraction procedure, probe family, and evaluation pipeline for both conditions. Use multiple independent random initializations for the randomly initialized model. Freeze the number and exact seeds of these initializations before final test evaluation, and report results for each initialization as well as in aggregate.
+Use the same examples, token positions, extraction procedure, probe family, and evaluation pipeline for both conditions. Use five independent random initializations for the randomly initialized model, with exact seeds `0`, `1`, `2`, `3`, and `4`. Freeze these seeds and the initialization procedure before final test evaluation. Report results for each initialization as well as in aggregate.
 
 Extract activations once for the complete noun × template × determiner factorial dataset for each model instance. For the current 34-candidate inventory this is 34 × 30 × 12 = 12,240 prefixes per model instance; after lexical exclusions the final count will be the retained noun count × 30 × 12. Reuse these saved activations across the 8,100 determiner assignments.
 
@@ -77,7 +77,7 @@ Extract the hidden state at the final subject token. Evaluate candidate layers u
 
 ### 4. Probe
 
-Train a logistic-regression (linear) probe on the training activations for each determiner assignment.
+Train a logistic-regression (linear) probe on the training activations. There are only 15 possible two-form training subsets for the six singular determiners and 15 for the six plural determiners, hence **225 unique training-determiner sets**. Each training set has 36 possible paired validation/test completions (six ways to choose two of the four remaining singular forms for validation, and six ways for plural forms), giving 225 × 36 = 8,100 complete assignments. Fit each candidate probe only once per unique training-determiner set, model instance, candidate layer, and regularisation value. Reuse those fitted candidates across the 36 completions. Select the layer and hyperparameters separately for each complete assignment using that assignment's validation data, then evaluate its selected candidate on test. Do not refit on train + validation.
 
 - Fit preprocessing and scaling on training data only.
 - Select regularisation and other probe hyperparameters using validation data only.
@@ -102,7 +102,7 @@ Report:
 
 ### 6. Confidence intervals and bootstrap
 
-Use a two-way crossed-cluster (pigeonhole) bootstrap over noun identity and sentence-template identity in the fixed test split, with **10,000 bootstrap replicates**.
+Use a two-way crossed-cluster (pigeonhole) bootstrap over noun identity and sentence-template identity in the fixed test split, with **10,000 bootstrap replicates**. Bootstrap calculations must resample the already-saved test predictions and labels; they must not retrain probes, refit preprocessing, reselect hyperparameters, or regenerate activations. The resulting intervals are conditional on the fitted probes and fixed training/validation/test assignment.
 
 For each replicate:
 
@@ -114,7 +114,7 @@ For each replicate:
 
 Use bootstrap random seed `0`. Use the 2.5th and 97.5th percentiles of the 10,000 bootstrap replicates as the two-sided 95% confidence interval. Use the same bootstrap samples and weights for both model conditions to preserve pairing. For each assignment, define the aggregate random-weight score as the arithmetic mean of balanced accuracy across the pre-registered random initializations; calculate the paired difference against that assignment's pretrained score. The bootstrap must resample random-initialization seeds as an additional cluster when estimating uncertainty in the aggregate random-weight comparison, using the same number of initialization seeds as in the original set, with replacement, and use the same resampled initialization indices across assignments.
 
-These confidence intervals quantify test-set uncertainty across noun and template identities, conditional on the fixed noun/template partition, the fitted probes, the specified model instances, and the 12-form determiner inventory. They do not quantify generalization to other determiner forms or variation across alternative noun/template partitions. The 8,100 determiner assignments are enumerated conditions, not 8,100 independent observations; they must not be treated as independent samples when calculating confidence intervals.
+These confidence intervals quantify test-set uncertainty across noun and template identities, conditional on the fixed noun/template partition, the fixed determiner training sets, the fitted probes, the specified model instances, and the 12-form determiner inventory. They do not quantify generalization to other determiner forms or variation across alternative noun/template partitions. The 8,100 determiner assignments are enumerated conditions, not 8,100 independent observations; they must not be treated as independent samples when calculating confidence intervals.
 
 H1 is supported only if both pre-registered conditions are met: the lower 95% confidence bound for the mean pretrained score is above 50%, and the mean paired pretrained-minus-random difference is at least 5 percentage points with its 95% confidence interval entirely above zero.
 
@@ -180,12 +180,12 @@ Causal use, including whether the model uses subject-number information to selec
 Record and preserve:
 
 - exact pretrained model identifier and revision;
-- random initialisation method, number of initializations, and exact seeds;
+- random initialisation method, number of initializations (five), and exact seeds (`0`–`4`);
 - Python, PyTorch, Transformers, and other relevant library versions;
 - final reviewed determiner, noun, and template inventories;
 - reasons for lexical exclusions;
 - fixed noun/template split seed and complete assignments;
-- the complete list of 8,100 determiner assignments;
+- the complete list of 8,100 determiner assignments and the 225 unique training-determiner sets;
 - train, validation, and test assignments for every determiner allocation;
 - tokenizer version and token-span alignment checks;
 - activation extraction positions and candidate layers;
@@ -197,6 +197,6 @@ Record and preserve:
 
 ## Completion criteria
 
-The experiment is complete when the reviewed dataset and all split assignments are preserved, activation extraction and the 8,100-assignment evaluation have been completed for both model conditions, the primary confidence intervals and secondary control results are reported, and conclusions reflect the pre-registered criteria.
+The experiment is complete when the reviewed dataset and all split assignments are preserved, activation extraction and the 8,100-assignment evaluation (using cached probe fits across the 225 unique training-determiner sets) have been completed for both model conditions, the primary confidence intervals and secondary control results are reported, and conclusions reflect the pre-registered criteria.
 
 A negative or inconclusive result is a valid outcome. Do not reinterpret a failed criterion as support for H1 after seeing the results.
