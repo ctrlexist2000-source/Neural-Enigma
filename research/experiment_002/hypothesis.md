@@ -1,9 +1,9 @@
 # Experiment 002: Probe Selectivity and Contextual Number Representations
 
 **Status:** Protocol draft  
-**Model:** Pretrained GPT-2 small (124M) and architecture-matched randomly initialized GPT-2 small  
+**Models:** Pretrained GPT-2 small (124M) and architecture-matched randomly initialized GPT-2 small  
 **Primary task:** Decode grammatical number (singular vs plural) from activations at the final subject token.  
-**Primary evaluation:** A fresh test set containing unseen ambiguous noun forms, unseen sentence templates, and determiner forms excluded from training.
+**Primary evaluation:** Mean balanced accuracy across every possible assignment of the 12 pre-registered determiner forms to train, validation, and test.
 
 ## Research question
 
@@ -13,10 +13,10 @@ This experiment tests decodability. It does not test whether GPT-2 causally uses
 
 ## Hypothesis
 
-**H1:** On the pre-registered fresh test set, a linear probe trained on activations from pretrained GPT-2 will:
+**H1:** Across the complete set of determiner assignments defined below, a linear probe trained on activations from pretrained GPT-2 will:
 
-1. achieve balanced accuracy whose lower bound of the 95% confidence interval is above 50%; and
-2. outperform the corresponding probe on randomly initialized GPT-2 by at least **5 percentage points** in point estimate, with the 95% confidence interval for the paired performance difference entirely above zero.
+1. achieve mean balanced accuracy whose lower bound of the 95% confidence interval is above 50%; and
+2. outperform the corresponding random-weight condition by at least **5 percentage points** in mean paired balanced accuracy, with the 95% confidence interval for the paired difference entirely above zero.
 
 The 5-percentage-point margin is a pre-registered practical effect threshold for this experiment, not a universal scientific boundary.
 
@@ -26,13 +26,16 @@ The hypothesis concerns information decodability in the measured activations. It
 
 ## Primary experimental design
 
-### 1. Dataset
+### 1. Dataset and lexical review
 
 Construct a new dataset that is independent of Experiment 001.
 
-- Use number-ambiguous noun forms: the same written noun form must occur in singular and plural contexts (for example, *sheep*).
+- Use number-ambiguous noun forms: the same written noun form must occur in singular and plural contexts.
 - Use noun forms not present in Experiment 001.
 - Use sentence templates not present in Experiment 001.
+- The final noun inventory must contain between 30 and 33 reviewed forms. The candidate `innings` is excluded because its ordinary singular form is `inning`, so it does not meet the identical-written-form criterion. Review `means`, `corps`, and `gallows` for natural, unambiguous singular and plural uses before deciding whether to retain them. Any exclusions must be made before dataset generation and recorded with reasons.
+- Allocate noun forms as evenly as possible across train, validation, and test, with at least 10 noun types in each split. With 33 retained forms the allocation is 11/11/11; with 30 it is 10/10/10.
+- Use 30 reviewed sentence templates, allocated as 10 per split.
 - Record each example's full prefix, subject span, final subject-token position, grammatical-number label, noun identity, determiner form, template identifier, and split.
 - Balance singular and plural examples.
 - Verify token-span alignment with the GPT-2 tokenizer before extracting activations.
@@ -40,68 +43,113 @@ Construct a new dataset that is independent of Experiment 001.
 
 The primary analysis is restricted to the ambiguous-noun condition. Regularly inflected nouns must not be pooled into the primary endpoint because their surface morphology can reveal grammatical number without contextual processing.
 
-### 2. Data separation
+### 2. Noun and template split; determiner enumeration
 
-The final test set must be held out before model fitting, layer selection, hyperparameter selection, or exploratory analysis.
+The noun and template split is fixed once, before model fitting and before final test evaluation. Use the pre-registered noun/template split seed `0`, with independent deterministic random-number streams for noun allocation and template allocation. Preserve the exact assignments in the split manifest. These assignments remain unchanged across all determiner allocations.
 
-The test set must contain:
+The 12 determiner forms are divided into six singular forms and six plural forms. For each grammatical-number class, enumerate every possible partition of its six forms into three labelled groups of two forms (train, validation, and test). There are 90 such partitions per class, giving **90 × 90 = 8,100 complete determiner assignments**.
 
-- noun forms absent from the training and validation sets;
-- sentence templates absent from the training and validation sets;
-- determiner forms absent from the training and validation sets.
+For every assignment:
 
-Determiner forms must be disjoint between the development data (training and validation) and the final test set. This prevents the probe from succeeding merely by memorising the particular determiner forms used during training.
+- the train, validation, and test determiner groups are mutually disjoint;
+- each split contains two singular and two plural determiners;
+- noun forms and templates remain disjoint across the three splits;
+- the same assignment is used for pretrained and random-weight models.
 
-The determiner inventory and its singular/plural mapping must be specified before dataset generation. The inventory must provide enough distinct forms in each class to create a meaningful disjoint split. If this cannot be achieved with the planned inventory, expand the inventory before running the experiment; do not relax the disjointness requirement after seeing results.
+No determiner assignment is selected or discarded based on model performance. The full set of 8,100 assignments defines the primary estimand.
 
-Use the validation split only for model and probe selection. Do not inspect final test performance until the protocol, code, and analysis plan are frozen.
+The determiner inventory and its singular/plural mapping must be specified before dataset generation. The inference is limited to these 12 determiner forms and the enumerated assignments. It does not establish generalization to other determiner forms.
 
 ### 3. Models and activation extraction
 
-Run two models with the same GPT-2 small architecture and tokenizer:
+Run two model conditions with the same GPT-2 small architecture and tokenizer:
 
 1. pretrained GPT-2 small;
 2. GPT-2 small with randomly initialized weights and no pretrained checkpoint.
 
-Use the same examples, token positions, extraction procedure, probe family, and evaluation pipeline for both models. Use multiple independent random initializations for the randomly initialized model and report their results separately as well as in aggregate.
+Use the same examples, token positions, extraction procedure, probe family, and evaluation pipeline for both conditions. Use multiple independent random initializations for the randomly initialized model. Freeze the number and exact seeds of these initializations before final test evaluation, and report results for each initialization as well as in aggregate.
+
+Extract activations once for the complete noun × template × determiner factorial dataset for each model instance. For the current 34-candidate inventory this is 34 × 30 × 12 = 12,240 prefixes per model instance; after lexical exclusions the final count will be the retained noun count × 30 × 12. Reuse these saved activations across the 8,100 determiner assignments.
+
+Measure the runtime of one complete determiner assignment, including validation-based layer and hyperparameter selection, before launching the full enumeration. Record the hardware, software versions, and elapsed time. Do not reduce the number of assignments after inspecting performance results.
 
 Extract the hidden state at the final subject token. Evaluate candidate layers using the validation set only. Apply the same layer-selection rule to both model conditions. The final test set must not be used to select a layer.
 
 ### 4. Probe
 
-Train a logistic-regression (linear) probe on the training activations only.
+Train a logistic-regression (linear) probe on the training activations for each determiner assignment.
 
 - Fit preprocessing and scaling on training data only.
 - Select regularisation and other probe hyperparameters using validation data only.
 - Keep the probe architecture and selection procedure identical across pretrained and random-weight conditions.
 - Save the selected configuration and random seeds before final test evaluation.
+- Apply the selected probe to that assignment's test examples once, then preserve raw predictions and metrics.
 
-### 5. Primary endpoint and comparison
+### 5. Primary estimand, endpoint, and comparison
 
-The primary endpoint is balanced accuracy on the final test set for ambiguous nouns at the final subject-token position.
+For each of the 8,100 determiner assignments, calculate balanced accuracy on its final test set for each model condition.
+
+The **primary endpoint** is the arithmetic mean of the 8,100 assignment-level balanced-accuracy scores for pretrained GPT-2. Calculate the random-weight result in exactly the same way. For the model comparison, calculate the pretrained-minus-random balanced-accuracy difference within each assignment and take the arithmetic mean of those 8,100 paired differences.
+
+The 5-percentage-point H1 margin applies to this mean paired difference. The same assignment-level results must be paired between model conditions; do not compare results from different assignment sets.
 
 Report:
 
-- balanced accuracy for pretrained GPT-2;
-- balanced accuracy for each random-weight initialisation;
-- the paired difference in balanced accuracy between pretrained GPT-2 and the random-weight condition;
-- 95% confidence intervals for the pretrained score and the paired difference.
+- mean balanced accuracy across all 8,100 assignments for pretrained GPT-2;
+- mean balanced accuracy across all 8,100 assignments for each random-weight initialization and the aggregate random-weight condition;
+- mean paired pretrained-minus-random difference across all assignments;
+- the distribution of assignment-level balanced accuracies and paired differences, including median, interquartile range, and full observed range.
 
-Calculate uncertainty with a procedure that respects the grouped structure of the data. At minimum, resampling must account for noun identity and sentence-template identity rather than treating every sentence as fully independent. State the exact resampling procedure and number of replicates in the analysis record before examining the final test results.
+### 6. Confidence intervals and bootstrap
 
-H1 is supported only if both pre-registered conditions are met: the lower 95% confidence bound for pretrained GPT-2 is above 50%, and the pretrained-minus-random point estimate is at least 5 percentage points with the 95% confidence interval for that difference entirely above zero.
+Use a two-way crossed-cluster (pigeonhole) bootstrap over noun identity and sentence-template identity in the fixed test split, with **10,000 bootstrap replicates**.
 
-## Secondary analyses
+For each replicate:
+
+1. Sample the test noun identities with replacement, drawing the same number of noun identities as in the original test split.
+2. Independently sample test template identities with replacement, drawing the same number of template identities as in the original test split.
+3. Give each test example a weight equal to the product of the resampling multiplicity of its noun identity and the resampling multiplicity of its template identity.
+4. For each of the 8,100 determiner assignments, recompute weighted balanced accuracy from the saved test predictions for pretrained GPT-2 and for each random-weight initialization.
+5. Recompute the mean across all 8,100 assignments. For the model comparison, first calculate the paired pretrained-minus-random difference within each assignment, then recompute its mean across all assignments using the same bootstrap weights.
+
+Use the 2.5th and 97.5th percentiles of the 10,000 bootstrap replicates as the two-sided 95% confidence interval. Use the same bootstrap samples and weights for both model conditions to preserve pairing.
+
+These confidence intervals quantify test-set uncertainty across noun and template identities, conditional on the fixed noun/template partition, the fitted probes, the specified model instances, and the 12-form determiner inventory. They do not quantify generalization to other determiner forms or variation across alternative noun/template partitions. The 8,100 determiner assignments are enumerated conditions, not 8,100 independent observations; they must not be treated as independent samples when calculating confidence intervals.
+
+H1 is supported only if both pre-registered conditions are met: the lower 95% confidence bound for the mean pretrained score is above 50%, and the mean paired pretrained-minus-random difference is at least 5 percentage points with its 95% confidence interval entirely above zero.
+
+### 7. Runtime feasibility check
+
+Before the full enumeration, run one complete assignment end-to-end and measure:
+
+- activation extraction time per model instance;
+- logistic-regression fitting and validation-selection time per assignment, layer, and model instance;
+- test evaluation time;
+- memory requirements and total storage for activations and predictions.
+
+Use this timing run only to estimate computational requirements and fix implementation settings. It must not be used to alter the hypothesis, endpoint, assignment set, or decision thresholds after seeing test performance.
+
+## Secondary and diagnostic analyses
 
 ### Control task: random labels assigned to word forms
 
 Run the control task as a separate diagnostic. It is not part of H1 and does not determine whether H1 is supported.
 
-Assign each surface word form a random label that remains fixed across all its occurrences. Train and evaluate on the same known word forms appearing in new sentence contexts. This tests whether the probe can exploit stable word-form identity or other context-independent regularities.
+Use a separate control-task dataset and split manifest. Assign each surface word form a random label that remains fixed across all its occurrences. The same known word forms must appear in both training and test data, while sentence contexts are held out between those splits. The control-task split is therefore intentionally different from the primary task's noun-disjoint split.
 
 Do not use unseen word forms to evaluate this control task: because labels are assigned independently to word forms, an unseen form has no learned label mapping, so chance performance is expected by construction.
 
-Report the control-task result separately from the grammatical-number task.
+Report the control-task result separately from the grammatical-number task. Preserve its random-label seed and context split.
+
+### Determiner-position probe
+
+As a diagnostic, train and evaluate a probe on activations at the determiner token position, using the same assignment structure and model conditions where applicable. Compare its results with the primary probe at the final subject-noun token.
+
+If determiner-position decoding is similar to noun-position decoding, this is consistent with determiner information remaining accessible at the final subject token. It does not by itself establish that the model has integrated grammatical number into a distinct noun representation. These results are diagnostic and are not part of H1.
+
+### Embedding-position diagnostic
+
+Where useful, report a probe on the embedding-level representation at the final subject token. Interpret this result only after controlling for token position, because the GPT-2 embedding-level representation includes positional information. This analysis is diagnostic and is not part of H1.
 
 ### Attractor condition
 
@@ -113,10 +161,12 @@ Where useful, report results by noun and determiner form, confusion matrices, an
 
 ## Scope and interpretation
 
-A positive result would support the limited conclusion that grammatical-number information for unseen ambiguous noun forms, in unseen templates and with unseen determiner forms, is more decodable from pretrained GPT-2 activations than from the corresponding random-weight model under this protocol.
+A positive result would support the limited conclusion that, for the fixed noun and template split and across all possible train/validation/test assignments of the **12 specified determiner forms**, grammatical-number information for held-out ambiguous noun forms is more decodable from pretrained GPT-2 activations than from the corresponding random-weight model under this protocol.
 
 It would not establish:
 
+- that the result generalizes to determiner forms outside the 12-form inventory;
+- that the result is invariant to alternative noun or template partitions;
 - that GPT-2 relies causally on this information when generating a verb;
 - that the probe has identified a unique or complete representation of grammatical number;
 - that the same representation exists in other models;
@@ -130,19 +180,23 @@ Causal use, including whether the model uses subject-number information to selec
 Record and preserve:
 
 - exact pretrained model identifier and revision;
-- random initialisation method and seeds;
+- random initialisation method, number of initializations, and exact seeds;
 - Python, PyTorch, Transformers, and other relevant library versions;
-- dataset-generation code, complete determiner inventory, noun inventory, and template inventory;
-- train, validation, and test assignments;
+- final reviewed determiner, noun, and template inventories;
+- reasons for lexical exclusions;
+- fixed noun/template split seed and complete assignments;
+- the complete list of 8,100 determiner assignments;
+- train, validation, and test assignments for every determiner allocation;
 - tokenizer version and token-span alignment checks;
 - activation extraction positions and candidate layers;
 - layer-selection rule and probe hyperparameters;
-- confidence-interval and resampling procedure;
+- bootstrap implementation, random seed, replicate count, and confidence-interval method;
+- runtime and hardware measurements;
 - all model and probe seeds;
-- raw predictions, metrics, and analysis code.
+- raw predictions, assignment-level metrics, aggregate metrics, and analysis code.
 
 ## Completion criteria
 
-The experiment is complete when the fresh dataset and split assignments are preserved, both model conditions have been evaluated under the frozen protocol, the primary confidence intervals and secondary control results are reported, and conclusions reflect the pre-registered criteria.
+The experiment is complete when the reviewed dataset and all split assignments are preserved, activation extraction and the 8,100-assignment evaluation have been completed for both model conditions, the primary confidence intervals and secondary control results are reported, and conclusions reflect the pre-registered criteria.
 
 A negative or inconclusive result is a valid outcome. Do not reinterpret a failed criterion as support for H1 after seeing the results.
