@@ -26,7 +26,7 @@ SPLIT_NAMES = ("train", "validation", "test")
 MIN_NOUN_TYPES_PER_SPLIT = 10
 TEMPLATES_PER_SPLIT = 10
 
-# Reviewed 31-form candidate inventory for the primary ambiguous-noun task.
+# Proposed 31-form candidate inventory; final contextual naturalness audit is still required.
 # Each written form is used in singular and plural contexts.
 AMBIGUOUS_NOUNS = [
     "trout", "cod", "tuna", "squid", "shrimp", "bison", "elk", "reindeer",
