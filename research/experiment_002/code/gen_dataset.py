@@ -2,9 +2,10 @@
 """Generate the complete factorial dataset for Experiment 002.
 
 The generated grid contains every noun x template x determiner combination.
-Noun and template split membership are stored separately. A downstream
-analysis selects examples for a particular determiner assignment by requiring
-noun_split, template_split, and determiner_split to agree.
+Noun and template split membership are stored separately. For each determiner
+assignment, the analysis maps determiner forms to train/validation/test and
+selects rows where noun_split, template_split, and that determiner assignment
+all identify the same split.
 
 Usage:
     python research/experiment_002/code/gen_dataset.py \
@@ -23,9 +24,6 @@ from typing import Iterable
 
 SPLIT_SEED = 0
 SPLIT_NAMES = ("train", "validation", "test")
-MIN_NOUN_TYPES_PER_SPLIT = 10
-TEMPLATES_PER_SPLIT = 10
-
 # Proposed 31-form candidate inventory; final contextual naturalness audit is still required.
 # Each written form is used in singular and plural contexts.
 AMBIGUOUS_NOUNS = [
