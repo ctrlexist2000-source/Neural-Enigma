@@ -19,7 +19,7 @@ Read: [Experiment 001 results](experiment_001/results.md).
 
 ## Experiment 002
 
-Experiment 002 compares pretrained GPT-2 Small with five architecture-matched random initializations. The protocol specifies the primary hypothesis, lexical review, dataset design, determiner-assignment enumeration, probe selection, bootstrap procedure, baselines and completion criteria.
+Experiment 002 compares pretrained GPT-2 Small with five architecture-matched random initialisations. The protocol specifies the primary hypothesis, lexical review, dataset design, determiner-assignment enumeration, probe selection, bootstrap procedure, baselines and completion criteria.
 
 The protocol is frozen, but the experiment has not been executed. The linguistic audit and implementation validation remain pending. In particular, the current generator is not yet compliant with the frozen protocol and must not be used to create a dataset described as final or approved.
 
