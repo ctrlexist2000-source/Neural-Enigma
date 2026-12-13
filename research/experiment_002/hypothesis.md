@@ -118,7 +118,19 @@ These confidence intervals quantify test-set uncertainty across noun and templat
 
 H1 is supported only if both pre-registered conditions are met: the lower 95% confidence bound for the mean pretrained score is above 50%, and the mean paired pretrained-minus-random difference is at least 5 percentage points with its 95% confidence interval entirely above zero.
 
-### 7. Runtime feasibility check
+### 7. Tokenisation checks
+
+Tokenise each noun in its actual sentence context using the exact GPT-2 tokenizer and tokenizer revision used for the experiment.
+
+For each noun, identify the token span corresponding to the noun in every one of its 360 records (30 templates × 12 determiners). A noun passes the tokenisation check only if the complete sequence of token IDs for its noun span is identical across all 360 records. Comparing only the final token ID is insufficient.
+
+Use a consistent, recorded method to map the character-level subject span to tokenizer token positions. Preserve the token IDs, token spans, and alignment results in the reproducibility record.
+
+Multi-token nouns are allowed. The probe reads the hidden state at the final token of the noun span. The final subject-token position recorded in the dataset must therefore refer to the last token of that span.
+
+A noun that fails the tokenisation consistency check is excluded as a whole noun, not selectively by template or determiner. Any replacement must come from the pre-specified reserve list and must pass the same lexical and tokenisation checks.
+
+### 8. Runtime feasibility check
 
 Before the full enumeration, run one complete assignment end-to-end and measure:
 
