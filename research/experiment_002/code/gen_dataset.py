@@ -37,7 +37,7 @@ AMBIGUOUS_NOUNS = [
 ]
 
 EXCLUDED_NOUNS = {
-    "innings": "The ordinary singular form is 'inning', so the written form is not invariant.",
+    "innings": "Usage is dialect-sensitive: baseball uses singular 'inning', while British cricket uses 'innings' for both singular and plural.",
     "means": "The sequence 'that means' is readily parsed as a verb phrase, creating a lexical-category ambiguity.",
     "gallows": "Although formally invariant, plural count use such as 'two gallows' is atypical for this controlled dataset.",
 }
