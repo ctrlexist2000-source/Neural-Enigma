@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "NEURAL ENIGMA"
+type: software
+authors:
+  - family-names: "Piotrowska"
+    given-names: "Aneta"
+    affiliation: "CTRLexist"
+repository-code: "https://github.com/ctrlexist2000-source/Neural-Enigma"
+# Copyright attribution: Aneta Piotrowska & CTRLexist.
+# The CFF licence field describes the software code; research materials are
+# separately licensed under CC BY 4.0 in LICENSE-data.md.
+license: MIT
