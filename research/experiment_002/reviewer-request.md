@@ -12,7 +12,7 @@ Please do not open the Neural-Enigma GitHub repository, the audit CSV, or the
 protocol's candidate and reserve lists until you have submitted all your
 decisions. This is a procedural request, not a technical access restriction.
 If you have already consulted any of these materials, tell the author before
-proceeding so that your review is not misrepresented as independently blinded.
+proceeding so that this exposure can be recorded when interpreting your review.
 
 ## Review instructions
 
