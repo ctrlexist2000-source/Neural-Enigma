@@ -27,25 +27,35 @@ The [results report](research/experiment_001/results.md) contains the setup, bas
 
 Experiment 002 asks whether grammatical-number information in pretrained GPT-2 Small activations is more linearly decodable than in an architecture-matched randomly initialized GPT-2 Small.
 
-The frozen design uses a new noun and template inventory, 12 determiner forms, a blinded two-rater linguistic audit, a complete set of 8,100 determiner assignments, and paired comparisons with preregistered uncertainty estimates. The protocol sets two conditions for supporting H1, including a minimum five-percentage-point mean advantage over the random-weight condition.
+The frozen design uses a new noun and template inventory, 12 determiner forms, a two-rater linguistic audit using independently shuffled packs with primary/reserve labels withheld, a complete set of 8,100 determiner assignments, and paired comparisons with preregistered uncertainty estimates. The protocol sets two conditions for supporting H1, including a minimum five-percentage-point mean advantage over the random-weight condition.
 
 **The protocol is not the same thing as an executed experiment.** The current dataset generator still contains the earlier hard-coded inventory and split-generation workflow. It does not yet enforce the frozen audit and manifest requirements. Do not treat its output as the approved Experiment 002 dataset. See [Experiment 002 readiness](research/experiment_002/README.md).
 
 ## Repository map
 
-- README.md
-- LICENSE
-- LICENSE-data.md
-- CITATION.cff
-- docs/reproducibility.md
-- research/README.md
-- research/experiment_001/
-- research/experiment_002/README.md
-- research/experiment_002/hypothesis.md
-- research/experiment_002/reserve_inventory.md
-- research/experiment_002/reviewer-request.md
-- research/experiment_002/lexical_audit.csv
-- research/experiment_002/code/
+```text
+.
+├── README.md
+├── LICENSE
+├── LICENSE-data.md
+├── CITATION.cff
+├── docs/
+│   └── reproducibility.md
+└── research/
+    ├── README.md
+    ├── experiment_001/
+    │   ├── results.md
+    │   ├── code/
+    │   └── experiment_001_v3.ipynb
+    └── experiment_002/
+        ├── README.md
+        ├── hypothesis.md
+        ├── reserve_inventory.md
+        ├── reviewer-request.md
+        ├── lexical_audit.csv
+        └── code/
+            └── gen_dataset.py
+```
 
 This is a guide to the main research artifacts, not an exhaustive listing of every file. Check each experiment directory for its complete artifacts and data.
 
