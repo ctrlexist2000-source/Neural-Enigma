@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "NEURAL ENIGMA"
+type: software
+authors:
+  - alias: "Ann"
+repository-code: "https://github.com/ctrlexist2000-source/Neural-Enigma"
+license: MIT
+date-released: 2026-12-17
