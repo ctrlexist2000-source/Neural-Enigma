@@ -1,6 +1,6 @@
 # Licence for data, documentation and research materials
 
-Copyright (c) 2026 Ann (NEURAL ENIGMA).
+Copyright (c) 2026 Aneta Piotrowska & CTRLexist.
 
 Unless stated otherwise, the following materials are licensed under the
 **Creative Commons Attribution 4.0 International licence (CC BY 4.0)**:
