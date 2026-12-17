@@ -19,6 +19,8 @@ Experiment 001 tested whether a linear probe could recover grammatical number fr
 
 The headline result for number-ambiguous nouns was **97.9% balanced accuracy at layer 12** when evaluating held-out determiner forms. This is a probe score on the specified synthetic task, not GPT-2's own next-token or grammatical-agreement accuracy. The result supports contextual decodability in the measured activations. It does not establish causal use or generalisation to natural language, other models or unrestricted vocabulary.
 
+**Scope of the ood_det split:** it holds out determiner forms, not noun identities. The ambiguous-noun inventory contains eight noun types; five noun types are present in training in each seed, with the identities varying by seed. This is not an unseen-noun generalisation test.
+
 The [results report](research/experiment_001/results.md) contains the setup, baselines, uncertainty estimates, limitations and reproducibility notes.
 
 ## What Experiment 002 will test
@@ -31,25 +33,19 @@ The frozen design uses a new noun and template inventory, 12 determiner forms, a
 
 ## Repository map
 
-```text
-.
-├── README.md
-├── docs/
-│   └── reproducibility.md
-└── research/
-    ├── README.md
-    ├── experiment_001/
-    │   ├── results.md
-    │   ├── code/
-    │   └── experiment_001_v3.ipynb
-    └── experiment_002/
-        ├── README.md
-        ├── hypothesis.md
-        ├── reserve_inventory.md
-        ├── lexical_audit.csv
-        └── code/
-            └── gen_dataset.py
-```
+- README.md
+- LICENSE
+- LICENSE-data.md
+- CITATION.cff
+- docs/reproducibility.md
+- research/README.md
+- research/experiment_001/
+- research/experiment_002/README.md
+- research/experiment_002/hypothesis.md
+- research/experiment_002/reserve_inventory.md
+- research/experiment_002/reviewer-request.md
+- research/experiment_002/lexical_audit.csv
+- research/experiment_002/code/
 
 This is a guide to the main research artifacts, not an exhaustive listing of every file. Check each experiment directory for its complete artifacts and data.
 
@@ -67,6 +63,15 @@ The project distinguishes four different claims:
 4. **Communication or machine-native language:** a much stronger claim requiring independent operational definitions and evidence.
 
 Evidence for an earlier claim does not automatically establish a later one. In particular, linear-probe performance alone does not demonstrate causal use, consciousness, intent, a hidden language, or inter-model communication.
+
+## Licence and citation
+
+- **Code** (Python scripts, notebooks and workflow files): MIT, see [LICENSE](LICENSE).
+- **Data, protocols, documentation and results**: CC BY 4.0, see [LICENSE-data.md](LICENSE-data.md).
+- Third-party components remain subject to their own licences. These repository licences do not change upstream terms.
+- Citation metadata is provided in [CITATION.cff](CITATION.cff).
+
+> **Experiment 002 reviewer blinding:** this repository is public and contains preregistered candidate and reserve information, including primary/reserve status and reserve order. Reviewers are asked not to consult the repository, the audit CSV or protocol candidate lists until they have submitted their independent decisions. This is a procedural restriction, not technical access control. The review pack omits primary/reserve labels and other reviewers' decisions, but the repository cannot prevent access. Any reviewer who has already consulted these materials must disclose that before proceeding. This limitation must be considered when describing the audit as blinded.
 
 ## Research documentation
 
